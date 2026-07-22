@@ -1,0 +1,91 @@
+# Tunable analysis parameters for the new MATLAB-parameter workflow.
+#
+# Format:
+#   PARAMETER_NAME = value
+#
+# Lines starting with # are comments. Inline comments after values are allowed.
+# These are non-GUI parameters used by code under new/code. The old/ folder is
+# archived and unchanged.
+
+
+# ---------------------------------------------------------------------------
+# Change-point detection
+# Used in: new/code/findcp.py
+# ---------------------------------------------------------------------------
+
+# False-positive/error level for declaring a change point significant.
+# Smaller values are stricter and usually produce fewer change points.
+# Larger values are more permissive and usually produce more change points.
+CHANGE_POINT_ALPHA = 0.12
+
+# Minimum spacing, in samples/frames, allowed between detected change points.
+# Also removes change points too close to the beginning or end of the trace.
+CHANGE_POINT_MIN_SPACING = 1
+
+
+# ---------------------------------------------------------------------------
+# Segment preparation before AH/EM/BIC
+# Used in: new/code/cpbic_analysis.py -> AHclusterN(..., err_reg=...)
+# ---------------------------------------------------------------------------
+
+# Number of samples trimmed from segment boundaries before clustering.
+# This avoids using transition-edge samples when estimating state levels.
+SEGMENT_EDGE_TRIM = 2
+
+
+# ---------------------------------------------------------------------------
+# Model-size search
+# Used in: new/code/EMclusterN.py and new/code/BICtestN.py
+# ---------------------------------------------------------------------------
+
+# Maximum number of candidate state/group counts tested by EM and BIC.
+# MATLAB code uses min(10, number_of_segments).
+MAX_STATES_TO_TEST = 10
+
+
+# ---------------------------------------------------------------------------
+# MATLAB-style EM convergence
+# Used in: new/code/EMclusterN.py
+# ---------------------------------------------------------------------------
+
+# EM convergence threshold on the total absolute change in responsibilities.
+EM_TOLERANCE = 1e-8
+
+
+# ---------------------------------------------------------------------------
+# TIFF particle detection and trace extraction
+# Used in: new/code/tif_dot_detection.py
+# ---------------------------------------------------------------------------
+
+# Minimum LoG blob scale for particle detection. Smaller values detect smaller spots.
+TIFF_MIN_SIGMA = 2
+
+# Maximum LoG blob scale for particle detection and big-blob masking.
+TIFF_MAX_SIGMA = 30
+
+# LoG blob detection threshold. Lower values detect more/weaker spots.
+TIFF_THRESHOLD = 0.02
+
+# Allowed overlap between detected blobs.
+TIFF_OVERLAP = 0.1
+
+# Radius used to mask large particles before detecting target particles.
+TIFF_BIG_BLOB_MASK_RADIUS = 50
+
+# Pixel window size used to extract each particle intensity trace.
+TIFF_SPECTRA_WINDOW_SIZE = 1
+
+# Image stamp size required around each particle for it to be accepted.
+TIFF_IMAGE_WINDOW_SIZE = 16
+
+# Number of initial frames averaged to form the drift reference image.
+TIFF_DRIFT_REFERENCE_FRAMES = 20
+
+# Maximum allowed global drift correction in pixels per axis.
+TIFF_DRIFT_MAX_SHIFT = 50.0
+
+# Background cutoff is mean + this_multiplier * std.
+TIFF_BACKGROUND_STD_MULTIPLIER = 3.0
+
+# Pixel stride used when sampling rows/columns for background estimation.
+TIFF_BACKGROUND_SAMPLE_STRIDE = 25

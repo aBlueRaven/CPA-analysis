@@ -1,0 +1,36 @@
+# ---- Figure layout ----
+figure.figsize: 8, 5
+figure.dpi: 100
+savefig.dpi: 300
+savefig.format: pdf
+savefig.bbox: tight
+
+# ---- Font sizes ----
+axes.labelsize: 16
+axes.titlesize: 16
+xtick.labelsize: 13
+ytick.labelsize: 13
+legend.fontsize: 13
+
+# ---- Line styles ----
+lines.linewidth: 1.8
+lines.markersize: 6
+
+# ---- Axes styling ----
+axes.linewidth: 1.2
+
+
+# ---- Tick styling ----
+xtick.direction: out
+ytick.direction: out
+xtick.major.size: 6
+ytick.major.size: 6
+xtick.major.width: 1
+ytick.major.width: 1
+
+# ---- Grid (optional, subtle) ----
+axes.grid: False
+
+# ---- Font family (clean & standard) ----
+font.family: sans-serif
+font.sans-serif: DejaVu Sans, Arial
