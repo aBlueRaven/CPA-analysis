@@ -1,7 +1,16 @@
 from __future__ import annotations
 
 import os
+
+os.environ.setdefault("MPLBACKEND", "Agg")
+try:
+    import matplotlib
+    matplotlib.use("Agg", force=True)
+except Exception:
+    pass
+
 import threading
+import subprocess
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from tkinter import ttk
@@ -56,6 +65,7 @@ class MainApp(tk.Tk):
         # Stop flag for cooperative cancellation
         self._stop_requested = False
         self._closing = False
+        self._destroyed = False
         self._worker_thread = None
         self._configure_style()
         self._build_widgets()
@@ -327,6 +337,8 @@ class MainApp(tk.Tk):
         self._set_progress(current, total)
 
     def _set_progress(self, current: int, total: int):
+        if self._closing:
+            return
         if total <= 0:
             return
         self.progress_bar["maximum"] = total
@@ -382,6 +394,8 @@ class MainApp(tk.Tk):
             self._call_on_ui(self._analysis_finished)
 
     def _analysis_finished(self):
+        if self._closing:
+            return
         self.run_button.config(state="normal")
         if not self._stop_requested and self.progress_text.get() == "Starting analysis...":
             self.progress_text.set("Analysis complete")
@@ -421,13 +435,15 @@ class MainApp(tk.Tk):
             force_obs_col=None,
             force_truth_col=None,
             save_dir=None,
-            show_plots=config["show_plots"],
+            show_plots=False,
             run_benchmarks=run_bench,
             cp_tolerance=cp_tol,
             save_benchmarks=save_bench,
             save_plots=True,
+            analyze_probability_density=config.get("analyze_probability_density", False),
             progress_cb=self._progress_callback,
             stop_cb=self._stop_flag,
+            plot_cb=self._plot_callback if config["show_plots"] else None,
         )
 
           
@@ -549,7 +565,7 @@ class MainApp(tk.Tk):
                 has_time=config["has_time"],
                 use_em=config["use_em"],
                 plots_dir=None,
-                show_plots=config["show_plots"],
+                show_plots=False,
                 max_dots_per_file=None,
                 no_header=False,
                 experimental=True,
@@ -557,6 +573,7 @@ class MainApp(tk.Tk):
                 sigma_floor=config["sigma_floor"],
                 progress_cb=self._progress_callback,
                 stop_cb=self._stop_flag,
+                plot_cb=self._plot_callback if config["show_plots"] else None,
                     )
         summary_text = self._format_batch_summary(summary)
          
@@ -615,7 +632,7 @@ class MainApp(tk.Tk):
                 has_time=config["has_time"],
                 use_em=config["use_em"],
                 plots_dir=None,
-                show_plots=config["show_plots"],
+                show_plots=False,
                 max_dots_per_file=None,
                 no_header=False,
                 experimental=True,
@@ -623,6 +640,7 @@ class MainApp(tk.Tk):
                 sigma_floor=config["sigma_floor"],
                 progress_cb=self._progress_callback,
                 stop_cb=self._stop_flag,
+                plot_cb=self._plot_callback if config["show_plots"] else None,
                     )
         summary_text = self._format_batch_summary(summary)
          
@@ -709,11 +727,54 @@ class MainApp(tk.Tk):
         """Predicate passed into analysis functions."""
         return bool(self._stop_requested)
 
+    def _plot_callback(self, plot_path: str):
+        if self._closing:
+            return
+
+        done = threading.Event()
+
+        def open_and_wait_for_user():
+            try:
+                if not self._closing:
+                    self._open_plot_file(plot_path)
+                    should_continue = messagebox.askokcancel(
+                        "Plot opened",
+                        "The plot was opened in your default PDF viewer.\n\n"
+                        "Click OK to continue with the next dot, or Cancel to stop the analysis.",
+                    )
+                    if not should_continue:
+                        self._stop_requested = True
+            finally:
+                done.set()
+
+        try:
+            self.after(0, open_and_wait_for_user)
+        except tk.TclError:
+            return
+
+        while not self._closing and not done.wait(0.1):
+            pass
+
+    def _open_plot_file(self, plot_path: str):
+        if self._closing or not os.path.isfile(plot_path):
+            return
+        try:
+            subprocess.Popen(
+                ["xdg-open", plot_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError as exc:
+            self._show_warning("Could not open plot", str(exc))
+
     def _call_on_ui(self, func, *args, **kwargs):
         if self._closing:
             return
+        def call_if_open():
+            if not self._closing:
+                func(*args, **kwargs)
         try:
-            self.after(0, lambda: func(*args, **kwargs))
+            self.after(0, call_if_open)
         except tk.TclError:
             pass
 
@@ -727,17 +788,66 @@ class MainApp(tk.Tk):
         self._call_on_ui(messagebox.showerror, title, message)
 
     def _quit_app(self):
+        if self._destroyed:
+            return
+
         self._closing = True
         self._stop_requested = True
+
+        try:
+            self.run_button.config(state="disabled")
+            self.stop_button.config(state="disabled")
+            self.progress_text.set("Closing; waiting for current analysis step to finish...")
+            self.update_idletasks()
+        except tk.TclError:
+            pass
+
+        if self._worker_thread is not None and self._worker_thread.is_alive():
+            self.after(100, self._quit_when_worker_stops)
+            return
+
+        self._finish_quit()
+
+    def _quit_when_worker_stops(self):
+        if self._destroyed:
+            return
+
+        if self._worker_thread is not None and self._worker_thread.is_alive():
+            try:
+                self.after(100, self._quit_when_worker_stops)
+            except tk.TclError:
+                pass
+            return
+
+        self._finish_quit()
+
+    def _finish_quit(self):
+        if self._destroyed:
+            return
+
+        self._destroyed = True
         try:
             import matplotlib.pyplot as plt
             plt.close("all")
         except Exception:
             pass
+        self._release_tk_variables()
         try:
             self.quit()
-        finally:
+        except tk.TclError:
+            pass
+        try:
             self.destroy()
+        except tk.TclError:
+            pass
+
+    def _release_tk_variables(self):
+        for name, value in list(vars(self).items()):
+            if isinstance(value, tk.Variable):
+                try:
+                    setattr(self, name, None)
+                except Exception:
+                    pass
 
 if __name__ == "__main__":
     app = MainApp()

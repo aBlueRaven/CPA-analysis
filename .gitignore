@@ -1,0 +1,10 @@
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# KDE metadata
+.directory
+
+# Generated analysis results
+data/analyzed/

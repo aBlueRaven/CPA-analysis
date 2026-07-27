@@ -4,6 +4,14 @@ import importlib.util
 import os
 
 
+os.environ.setdefault("MPLBACKEND", "Agg")
+try:
+    import matplotlib
+    matplotlib.use("Agg", force=True)
+except Exception:
+    pass
+
+
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 from batch_analyze_qdots import run_batch
@@ -26,6 +34,23 @@ _BASE_MAIN = _load_main_gui_base()
 class MainApp(_BASE_MAIN.MainApp):
     def _build_widgets(self):
         super()._build_widgets()
+        self.analyze_probability_density = _BASE_MAIN.tk.BooleanVar(value=False)
+        opt_frame = self.chk_show_plots.master
+        opt_frame.columnconfigure(2, weight=1)
+        self.chk_probability_density = _BASE_MAIN.ttk.Checkbutton(
+            opt_frame,
+            text="Analyze probability density",
+            variable=self.analyze_probability_density,
+        )
+        self.chk_probability_density.grid(row=1, column=2, sticky="w", pady=2)
+
+        self.troubleshoot_bic_weight = _BASE_MAIN.tk.BooleanVar(value=False)
+        self.chk_troubleshoot_bic = _BASE_MAIN.ttk.Checkbutton(
+            self.dirs_frame,
+            text="Troubleshoot BIC model weight",
+            variable=self.troubleshoot_bic_weight,
+        )
+        self.chk_troubleshoot_bic.grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
         self._remove_noise_controls()
 
     def _remove_noise_controls(self):
@@ -47,6 +72,13 @@ class MainApp(_BASE_MAIN.MainApp):
             return
 
         mode = self.mode.get()
+        chk_troubleshoot_bic = getattr(self, "chk_troubleshoot_bic", None)
+        if chk_troubleshoot_bic is not None:
+            if mode == "exp_csv":
+                chk_troubleshoot_bic.grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
+            else:
+                chk_troubleshoot_bic.grid_remove()
+
         if mode == "exp_tiff":
             self.noise_frame.grid()
             if hasattr(self, "chk_track_drift"):
@@ -72,6 +104,9 @@ class MainApp(_BASE_MAIN.MainApp):
             "tif_csv_dir": self.tif_csv_dir.get().strip() or "tif_csv",
             "batch_out_dir": self.batch_out_dir.get().strip() or "batch_results",
             "track_tiff_drift": bool(self.track_tiff_drift.get()),
+            "analyze_probability_density": bool(self.analyze_probability_density.get()),
+            "troubleshoot_bic_weight": bool(getattr(self, "troubleshoot_bic_weight", False).get())
+            if hasattr(getattr(self, "troubleshoot_bic_weight", None), "get") else False,
         }
 
     def _run_experimental_csv(self, csv_path: str, config: dict):
@@ -88,12 +123,15 @@ class MainApp(_BASE_MAIN.MainApp):
             has_time=config["has_time"],
             use_em=config["use_em"],
             plots_dir=None,
-            show_plots=config["show_plots"],
+            show_plots=False,
             max_dots_per_file=None,
             no_header=False,
             experimental=True,
+            show_bic_weight_in_plot=config["troubleshoot_bic_weight"],
+            analyze_probability_density=config["analyze_probability_density"],
             progress_cb=self._progress_callback,
             stop_cb=self._stop_flag,
+            plot_cb=self._plot_callback if config["show_plots"] else None,
         )
         summary_text = self._format_batch_summary(summary)
 
@@ -143,12 +181,14 @@ class MainApp(_BASE_MAIN.MainApp):
             has_time=config["has_time"],
             use_em=config["use_em"],
             plots_dir=None,
-            show_plots=config["show_plots"],
+            show_plots=False,
             max_dots_per_file=None,
             no_header=False,
             experimental=True,
+            analyze_probability_density=config["analyze_probability_density"],
             progress_cb=self._progress_callback,
             stop_cb=self._stop_flag,
+            plot_cb=self._plot_callback if config["show_plots"] else None,
         )
         summary_text = self._format_batch_summary(summary)
 

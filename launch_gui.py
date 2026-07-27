@@ -4,8 +4,10 @@ import os
 import sys
 
 
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
-NEW_CODE_DIR = os.path.join(ROOT_DIR, "new", "code")
+os.environ.setdefault("MPLBACKEND", "Agg")
+
+ROOT_DIR = os.path.abspath(os.path.dirname(__file__))
+NEW_CODE_DIR = os.path.join(ROOT_DIR, "code")
 
 if NEW_CODE_DIR in sys.path:
     sys.path.remove(NEW_CODE_DIR)

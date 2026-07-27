@@ -104,6 +104,7 @@ def _plot_experimental_dot(
     Yi_struct,
     save_path: str | None,
     show: bool = False,
+    bic_model_weight: float | None = None,
 ):
     """
     Experimental plot: trace + change points + fitted levels + histogram.
@@ -215,14 +216,28 @@ def _plot_experimental_dot(
         edgecolor="none",
     )
 
+    gaussian_sum_line = None
     if Ns > 0:
         xvals = np.linspace(np.min(trace), np.max(trace), 1000)
+        gaussian_sum = np.zeros_like(xvals)
+        gaussian_curves = []
         for s in range(Ns):
             mu = levels[s]
             sd = max(sigmas[s], 1e-12)
             pk = weights[s]
             y = (pk / (np.sqrt(2 * np.pi) * sd)) * np.exp(-0.5 * ((xvals - mu) / sd) ** 2)
-            ax2.plot(xvals, y, linewidth=2.0, color=colors_by_state[s])
+            gaussian_sum += y
+            gaussian_curves.append((s, y))
+        gaussian_sum_line, = ax2.plot(
+            xvals,
+            gaussian_sum,
+            linewidth=5.0,
+            color="gray",
+            alpha=0.35,
+            zorder=1,
+        )
+        for s, y in gaussian_curves:
+            ax2.plot(xvals, y, linewidth=2.0, color=colors_by_state[s], zorder=2)
 
     #ax2.set_title("Intensity Histogram with Gaussian Fits")
     ax2.set_xlabel("Intensywność (a.u.)")
@@ -247,7 +262,13 @@ def _plot_experimental_dot(
         )
     handles2.extend(state_handles2)
     labels2.extend(state_labels)
-    #ax2.legend(handles2, labels2, loc="upper right")
+    if gaussian_sum_line is not None:
+        handles2.append(gaussian_sum_line)
+        labels2.append("suma wszystkich stanów")
+    if bic_model_weight is not None and np.isfinite(bic_model_weight):
+        handles2.append(Line2D([0], [0], linestyle="none", marker="", color="none"))
+        labels2.append(f"BIC model weight {bic_model_weight:.7f}")
+    ax2.legend(handles2, labels2, loc="upper right")
 
     # ---- save / show ----
     if save_path:
@@ -261,6 +282,7 @@ def _plot_experimental_dot(
         plt.show()
 
     plt.close(fig)
+    return save_path
 
 def run_batch(
     input_path: str,
@@ -277,6 +299,7 @@ def run_batch(
     sigma_floor: float = 0.0,
     progress_cb: Optional[Callable[[int, int], None]] = None,
     stop_cb: Optional[Callable[[], bool]] = None,
+    plot_cb: Optional[Callable[[str], None]] = None,
 ):
     """
     Batch-analyze an experimental CSV containing multiple dots.
@@ -435,6 +458,8 @@ def run_batch(
                     save_path=plot_path,
                     show=show_plots,
                 )
+                if plot_cb is not None:
+                    plot_cb(plot_path)
                 summary["saved"] += 1
 
         except Exception as exc:

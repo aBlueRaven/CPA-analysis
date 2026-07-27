@@ -44,10 +44,24 @@ def _unique_states_for_Ng(Yem: Any, Ng: int, Ns_max: int) -> Tuple[int, List[Tup
     return len(seen), params
 
 
+def _selected_bic_weight_half(bic_vals: List[float]) -> float:
+    if not bic_vals:
+        return float("nan")
+
+    scores = 0.5 * np.asarray(bic_vals, dtype=float)
+    best_score = float(np.max(scores))
+    weights = np.exp(scores - best_score)
+    total = float(np.sum(weights))
+    if total <= 0.0 or not np.isfinite(total):
+        return float("nan")
+    return float(np.max(weights) / total)
+
+
 def cpbic_analysis(
     data: np.ndarray,
     use_em: bool = True,
     experimental: bool = False,
+    return_diagnostics: bool = False,
 ):
     """
     CP -> AH -> MATLAB-style EM parameter estimation -> BIC selection.
@@ -73,6 +87,12 @@ def cpbic_analysis(
     else:
         Ng_best = int(np.argmax(bic_vals) + 1)
 
+    bic_weight_half = _selected_bic_weight_half(bic_vals)
+    if np.isfinite(bic_weight_half):
+        print(f"  BIC selected-model weight (0.5 scaling): {bic_weight_half:.7f}")
+    else:
+        print("  BIC selected-model weight (0.5 scaling): unavailable")
+
     Ns_max = len(Yi)
     Ns, params = _unique_states_for_Ng(Yem, Ng_best, Ns_max)
 
@@ -82,4 +102,7 @@ def cpbic_analysis(
         state_para[s, 1] = sig
         state_para[s, 2] = pk
 
-    return Ns, state_para, cp, Yem, Ng_best, Yi
+    result = Ns, state_para, cp, Yem, Ng_best, Yi
+    if return_diagnostics:
+        return result + ({"bic_weight_half": bic_weight_half},)
+    return result

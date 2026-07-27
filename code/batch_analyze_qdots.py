@@ -14,6 +14,7 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 from cpbic_analysis import cpbic_analysis
 from csv_utils import load_numeric, read_header
 from paths import BATCH_RESULTS_DIR, ensure_dir
+from probability_density import cpa_state_occupancy_percentages, save_cpa_probability_density_plot
 
 
 def _load_batch_helpers():
@@ -40,8 +41,11 @@ def run_batch(
     max_dots_per_file: Optional[int] = None,
     no_header: bool = False,
     experimental: bool = True,
+    show_bic_weight_in_plot: bool = False,
+    analyze_probability_density: bool = False,
     progress_cb: Optional[Callable[[int, int], None]] = None,
     stop_cb: Optional[Callable[[], bool]] = None,
+    plot_cb: Optional[Callable[[str], None]] = None,
 ):
     if out_dir is None:
         out_dir = BATCH_RESULTS_DIR
@@ -51,6 +55,7 @@ def run_batch(
     run_root = ensure_dir(os.path.join(out_dir, base_name))
     plots_root = ensure_dir(os.path.join(run_root, "saved_plots") if plots_dir is None else plots_dir)
     csv_root = ensure_dir(os.path.join(run_root, "csv_data"))
+    probability_density_root = ensure_dir(os.path.join(run_root, "probability_density")) if analyze_probability_density else None
 
     if no_header:
         headers = None
@@ -121,11 +126,32 @@ def run_batch(
         summary["processed"] += 1
 
         try:
-            Ns, state_params, change_points, Yem, Ng_best, Yi_struct = cpbic_analysis(
+            analysis_result = cpbic_analysis(
                 trace,
                 use_em=use_em,
                 experimental=experimental,
+                return_diagnostics=show_bic_weight_in_plot,
             )
+            bic_model_weight = None
+            if show_bic_weight_in_plot:
+                Ns, state_params, change_points, Yem, Ng_best, Yi_struct, diagnostics = analysis_result
+                bic_model_weight = diagnostics.get("bic_weight_half")
+            else:
+                Ns, state_params, change_points, Yem, Ng_best, Yi_struct = analysis_result
+
+            try:
+                occupancies = cpa_state_occupancy_percentages(
+                    trace_length=len(trace),
+                    change_points=change_points,
+                    Yem=Yem,
+                    Ng_best=Ng_best,
+                    Yi_struct=Yi_struct,
+                    trace=trace,
+                )
+                for state_rank, _mu, _frames, percent in occupancies:
+                    print(f"[batch]   State {state_rank}: {percent:.2f}%")
+            except ValueError as exc:
+                print(f"[batch]   State occupancy unavailable for {dot_label}: {exc}")
 
             if Ns < 2:
                 print(f"[batch]   Skipping {dot_label}: only {Ns} state(s) detected")
@@ -155,7 +181,27 @@ def run_batch(
                     Yi_struct=Yi_struct,
                     save_path=plot_path,
                     show=show_plots,
+                    bic_model_weight=bic_model_weight,
                 )
+                if plot_cb is not None:
+                    plot_cb(plot_path)
+
+                if probability_density_root is not None:
+                    density_path = os.path.join(probability_density_root, f"{dot_label}_probability_density.pdf")
+                    try:
+                        save_cpa_probability_density_plot(
+                            trace_length=len(trace),
+                            change_points=change_points,
+                            Yem=Yem,
+                            Ng_best=Ng_best,
+                            Yi_struct=Yi_struct,
+                            dot_label=dot_label,
+                            save_path=density_path,
+                            trace=trace,
+                        )
+                        print(f"[batch]   Saved probability density -> {density_path}")
+                    except ValueError as exc:
+                        print(f"[batch]   Skipping probability density for {dot_label}: {exc}")
                 summary["saved"] += 1
 
         except Exception as exc:
@@ -187,6 +233,8 @@ if __name__ == "__main__":
     ap.add_argument("--no-header", action="store_true", default=False)
     ap.add_argument("--max-dots", type=int, default=None)
     ap.add_argument("--show-plots", action="store_true", default=False)
+    ap.add_argument("--show-bic-weight-in-plot", action="store_true", default=False)
+    ap.add_argument("--analyze-probability-density", action="store_true", default=False)
     args = ap.parse_args()
 
     result = run_batch(
@@ -198,6 +246,8 @@ if __name__ == "__main__":
         max_dots_per_file=args.max_dots,
         no_header=args.no_header,
         experimental=True,
+        show_bic_weight_in_plot=args.show_bic_weight_in_plot,
+        analyze_probability_density=args.analyze_probability_density,
     )
     if result["failed"]:
         sys.exit(1)

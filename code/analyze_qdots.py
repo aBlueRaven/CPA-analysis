@@ -10,6 +10,7 @@ from matplotlib.lines import Line2D
 from benchmark_cp import benchmark_change_points, benchmark_state_levels
 from csv_utils import load_numeric, read_header
 from paths import SIM_CSV_DIR, SIM_RESULTS_DIR, SIM_BENCHMARK_DIR, ensure_dir
+from probability_density import cpa_state_occupancy_percentages, save_cpa_probability_density_plot
 # ---------- Utilities ----------
 
 @dataclass
@@ -211,8 +212,11 @@ def _plot_one_dot(time: np.ndarray,
         edgecolor="none",
     )
 
+    gaussian_sum_line = None
     if Ns > 0:
         xvals = np.linspace(np.min(trace), np.max(trace), 1000)
+        gaussian_sum = np.zeros_like(xvals)
+        gaussian_curves = []
         for s in range(Ns):
             mu = levels[s]
             sd = max(sigmas[s], 1e-12)
@@ -220,7 +224,18 @@ def _plot_one_dot(time: np.ndarray,
             y = (pk / (np.sqrt(2 * np.pi) * sd)) * np.exp(
                 -0.5 * ((xvals - mu) / sd) ** 2
             )
-            ax2.plot(xvals, y, linewidth=2.0, color=colors_by_state[s])
+            gaussian_sum += y
+            gaussian_curves.append((s, y))
+        gaussian_sum_line, = ax2.plot(
+            xvals,
+            gaussian_sum,
+            linewidth=5.0,
+            color="gray",
+            alpha=0.35,
+            zorder=1,
+        )
+        for s, y in gaussian_curves:
+            ax2.plot(xvals, y, linewidth=2.0, color=colors_by_state[s], zorder=2)
 
     #ax2.set_title("Intensity Histogram with Gaussian Fits")
     #ax2.set_xlabel("Intensity")
@@ -248,8 +263,11 @@ def _plot_one_dot(time: np.ndarray,
             Line2D([0], [0], color=base_colors[rank], linewidth=2.0)
         )
     labels2.extend(state_labels)
+    if gaussian_sum_line is not None:
+        handles2.append(gaussian_sum_line)
+        labels2.append("suma wszystkich stanów")
 
-    #ax2.legend(handles=handles2, labels=labels2, loc="upper right")
+    ax2.legend(handles=handles2, labels=labels2, loc="upper right")
     if save_dir is not None:
         os.makedirs(save_dir, exist_ok=True)
         out_path = os.path.join(save_dir, f"{dot_label}.pdf")
@@ -259,6 +277,7 @@ def _plot_one_dot(time: np.ndarray,
         # Try to ensure draw on some backends
         plt.draw(); plt.pause(0.001); plt.show()
     plt.close(fig)
+    return out_path if save_dir is not None else None
 
 
 # ------ saving benchmarks as csv files --------- 
@@ -365,8 +384,10 @@ def analyze_qdots(csv_path: str,
                   cp_tolerance: int = 0,
                   save_benchmarks: bool = False,
                   save_plots: bool = True,
+                  analyze_probability_density: bool = False,
                   progress_cb: Optional[Callable[[int, int], None]] = None,
-                  stop_cb: Optional[Callable[[], bool]] = None):
+                  stop_cb: Optional[Callable[[], bool]] = None,
+                  plot_cb: Optional[Callable[[str], None]] = None):
         
     # Defer import to avoid any circular init issues
     from cpbic_analysis import cpbic_analysis as _run_cpa
@@ -401,6 +422,11 @@ def analyze_qdots(csv_path: str,
         save_dir = ensure_dir(os.path.join(SIM_RESULTS_DIR, base_name))
     elif not save_plots:
         save_dir = None
+
+    probability_density_dir = None
+    if analyze_probability_density:
+        density_root = save_dir if save_dir is not None else ensure_dir(os.path.join(SIM_RESULTS_DIR, base_name))
+        probability_density_dir = ensure_dir(os.path.join(density_root, "probability_density"))
 
     # Decide benchmark output directory (if saving enabled)
     bench_dir = None
@@ -458,6 +484,20 @@ def analyze_qdots(csv_path: str,
                 means = " ".join(f"{v:.4e}" for v in state_parameters[:, 0])
                 print(f"  state means: {means}")
 
+            try:
+                occupancies = cpa_state_occupancy_percentages(
+                    trace_length=len(trace),
+                    change_points=change_points,
+                    Yem=Yem,
+                    Ng_best=Ng_best,
+                    Yi_struct=Yi_struct,
+                    trace=trace,
+                )
+                for state_rank, _mu, _frames, percent in occupancies:
+                    print(f"  State {state_rank}: {percent:.2f}%")
+            except ValueError as exc:
+                print(f"  State occupancy unavailable for {dot.name}: {exc}")
+
             # ---------- Benchmark(s) – only if explicitly requested ----------
             if run_benchmarks and has_truth and (truth is not None):
 
@@ -507,11 +547,31 @@ def analyze_qdots(csv_path: str,
                     _save_cp_benchmark_csv(bench_dir, base_name, safe_dot, cp_bench)
                     _save_state_benchmark_csv(bench_dir, base_name, safe_dot, state_bench)
 
-            _plot_one_dot(
+            plot_path = _plot_one_dot(
                 time=time, trace=trace, truth=truth,
                 result=res, dot_label=dot.name,
                 save_dir=save_dir, show=show_plots,
             )
+            if plot_path is not None and plot_cb is not None:
+                plot_cb(plot_path)
+
+            if probability_density_dir is not None:
+                safe_dot = dot.name.replace(" ", "_")
+                density_path = os.path.join(probability_density_dir, f"{safe_dot}_probability_density.pdf")
+                try:
+                    save_cpa_probability_density_plot(
+                        trace_length=len(trace),
+                        change_points=change_points,
+                        Yem=Yem,
+                        Ng_best=Ng_best,
+                        Yi_struct=Yi_struct,
+                        dot_label=dot.name,
+                        save_path=density_path,
+                        trace=trace,
+                    )
+                    print(f"  Saved probability density -> {density_path}")
+                except ValueError as exc:
+                    print(f"  Skipping probability density for {dot.name}: {exc}")
             summary["succeeded"] += 1
         except Exception as e:
             print(f"  Error analyzing {dot.name}: {e}")
@@ -562,6 +622,8 @@ if __name__ == "__main__":
                    help="CP matching tolerance in frames (|d - t| <= tol)")
     p.add_argument("--save-benchmarks", action="store_true", default=False,
                    help="Save benchmark results as CSVs in a 'benchmarks' folder")
+    p.add_argument("--analyze-probability-density", action="store_true", default=False,
+                   help="Save CPA on/off probability density plots using frame durations")
 
     args = p.parse_args()
 
@@ -579,6 +641,7 @@ if __name__ == "__main__":
         cp_tolerance=args.cp_tolerance,
         save_benchmarks=args.save_benchmarks,
         save_plots=args.save_plots,
+        analyze_probability_density=args.analyze_probability_density,
         progress_cb=None,
         stop_cb=None,
     )
