@@ -193,8 +193,9 @@ def save_probability_density_plot(
     on_durations: Sequence[int],
     off_durations: Sequence[int],
     dot_label: str,
-    save_path: str,
-) -> str:
+    save_path: str | None,
+    show: bool = False,
+) -> str | None:
     on_x, on_y = _weighted_density(on_durations)
     off_x, off_y = _weighted_density(off_durations)
 
@@ -224,8 +225,17 @@ def save_probability_density_plot(
         ax.legend(loc="best")
         ax.grid(True, which="both", alpha=0.25)
 
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
-    fig.savefig(save_path, dpi=150)
+    if save_path is not None:
+        save_dir = os.path.dirname(save_path)
+        if save_dir:
+            os.makedirs(save_dir, exist_ok=True)
+        fig.savefig(save_path, dpi=150)
+
+    if show:
+        plt.draw()
+        plt.pause(0.001)
+        plt.show()
+
     plt.close(fig)
     return save_path
 
@@ -237,9 +247,10 @@ def save_cpa_probability_density_plot(
     Ng_best: int,
     Yi_struct: Sequence[Any],
     dot_label: str,
-    save_path: str,
+    save_path: str | None,
     trace: Sequence[float] | None = None,
-) -> str:
+    show: bool = False,
+) -> str | None:
     on_durations, off_durations = cpa_on_off_durations(
         trace_length=trace_length,
         change_points=change_points,
@@ -248,4 +259,4 @@ def save_cpa_probability_density_plot(
         Yi_struct=Yi_struct,
         trace=trace,
     )
-    return save_probability_density_plot(on_durations, off_durations, dot_label, save_path)
+    return save_probability_density_plot(on_durations, off_durations, dot_label, save_path, show=show)
