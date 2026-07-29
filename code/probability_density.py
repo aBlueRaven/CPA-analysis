@@ -130,6 +130,42 @@ def cpa_state_occupancy_percentages(
     ]
 
 
+def cpa_state_segment_lengths(
+    trace_length: int,
+    change_points: Sequence[int],
+    Yem: Any,
+    Ng_best: int,
+    Yi_struct: Sequence[Any],
+    trace: Sequence[float] | None = None,
+) -> dict[str, list[int]]:
+    """Return full CPA segment durations grouped by selected EM state.
+
+    Keys are zero-based and sorted by state intensity, for example
+    ``segment_state_0`` for the lowest-intensity state.
+    """
+    full_segments, segment_classes, state_means = _assigned_full_segments(
+        trace_length=trace_length,
+        change_points=change_points,
+        Yem=Yem,
+        Ng_best=Ng_best,
+        Yi_struct=Yi_struct,
+        trace=trace,
+    )
+
+    sorted_states = sorted(state_means, key=state_means.get)
+    key_by_state = {state: f"segment_state_{rank}" for rank, state in enumerate(sorted_states)}
+    lengths_by_state = {key: [] for key in key_by_state.values()}
+
+    for (idx_start, idx_end), state in zip(full_segments, segment_classes):
+        if state is None:
+            continue
+        duration = int(idx_end) - int(idx_start) + 1
+        if duration > 0:
+            lengths_by_state[key_by_state[state]].append(duration)
+
+    return lengths_by_state
+
+
 def cpa_on_off_durations(
     trace_length: int,
     change_points: Sequence[int],

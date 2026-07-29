@@ -84,8 +84,10 @@ def cpbic_analysis(
     bic_vals = BICtestN(Yi, Yem)
     if not bic_vals:
         Ng_best = 1
+        bic_value = float("nan")
     else:
         Ng_best = int(np.argmax(bic_vals) + 1)
+        bic_value = float(bic_vals[Ng_best - 1])
 
     bic_weight_half = _selected_bic_weight_half(bic_vals)
     if np.isfinite(bic_weight_half):
@@ -104,5 +106,9 @@ def cpbic_analysis(
 
     result = Ns, state_para, cp, Yem, Ng_best, Yi
     if return_diagnostics:
-        return result + ({"bic_weight_half": bic_weight_half},)
+        return result + ({
+            "bic_value": bic_value,
+            "bic_values": [float(v) for v in bic_vals],
+            "bic_weight_half": bic_weight_half,
+        },)
     return result

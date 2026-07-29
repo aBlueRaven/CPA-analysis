@@ -40,6 +40,7 @@ from csv_utils import load_numeric, read_header  # noqa: E402
 from paths import BATCH_RESULTS_DIR, EXP_CSV_DIR, ensure_dir  # noqa: E402
 from probability_density import (  # noqa: E402
     cpa_state_occupancy_percentages,
+    cpa_state_segment_lengths,
     save_cpa_probability_density_plot,
 )
 
@@ -68,6 +69,8 @@ def analyze_dot(
     data/experimental/experimental_csv. It can also be an already-loaded pandas
     DataFrame or NumPy-like array. dot is 1-based for numeric selection.
     By default, plots are displayed one after another and are not saved.
+    The returned dictionary includes reusable analysis results such as
+    change_points, bic_value, em_state_parameters, and state_segment_lengths.
     """
     input_name, csv_path, headers, data = _load_input_data(csv_file, no_header=no_header)
 
@@ -101,14 +104,18 @@ def analyze_dot(
     print(f"Dot: {dot_label} (column {col_idx})")
     print(f"Samples analyzed: {trace.size}")
 
-    Ns, state_parameters, change_points, Yem, Ng_best, Yi_struct = cpbic_analysis(
+    Ns, state_parameters, change_points, Yem, Ng_best, Yi_struct, diagnostics = cpbic_analysis(
         trace,
         use_em=use_em,
         experimental=True,
+        return_diagnostics=True,
     )
+    bic_value = diagnostics["bic_value"]
 
     print(f"Detected states: {Ns}")
     print(f"Change points: {len(change_points)}")
+    if np.isfinite(bic_value):
+        print(f"Selected model BIC: {bic_value:.7g}")
 
     occupancies = cpa_state_occupancy_percentages(
         trace_length=len(trace),
@@ -121,6 +128,19 @@ def analyze_dot(
     print("State occupancy:")
     for state_rank, mu, frames, percent in occupancies:
         print(f"  State {state_rank}: {percent:.2f}% ({frames} frames, mean={mu:.4g})")
+
+    state_segment_lengths = cpa_state_segment_lengths(
+        trace_length=len(trace),
+        change_points=change_points,
+        Yem=Yem,
+        Ng_best=Ng_best,
+        Yi_struct=Yi_struct,
+        trace=trace,
+    )
+    for state_name, segment_lengths in state_segment_lengths.items():
+        print(f"{state_name}: {segment_lengths}")
+
+    em_state_parameters = _selected_em_state_parameters(Yem, Ng_best, Yi_struct)
 
     base_name = os.path.splitext(os.path.basename(csv_path))[0] if csv_path else _safe_name(input_name)
     safe_dot = _safe_name(dot_label)
@@ -174,14 +194,45 @@ def analyze_dot(
         "dot_label": dot_label,
         "has_time": has_time,
         "Ns": Ns,
+        "Ng_best": Ng_best,
         "state_parameters": state_parameters,
+        "em_state_parameters": em_state_parameters,
         "change_points": change_points,
+        "bic_value": bic_value,
+        "bic_values": diagnostics["bic_values"],
+        "bic_weight_half": diagnostics["bic_weight_half"],
+        "state_segment_lengths": state_segment_lengths,
         "state_occupancy": occupancies,
         "plots": {
             "states_histogram": states_plot_path,
             "probability_density": density_plot_path,
         },
     }
+
+
+def _selected_em_state_parameters(Yem: Any, Ng_best: int, Yi_struct: list[Any]) -> list[dict[str, float | int]]:
+    states: dict[int, dict[str, float | int]] = {}
+    for i in range(len(Yi_struct)):
+        try:
+            entry = Yem[Ng_best - 1][i]
+        except Exception:
+            entry = Yem[i][Ng_best - 1]
+        em_state = int(entry.state)
+        states.setdefault(
+            em_state,
+            {
+                "state": em_state,
+                "intensity": float(entry.intensity),
+                "sigma": float(entry.sigma),
+                "pk": float(entry.pk),
+                "nos": int(entry.nos),
+            },
+        )
+
+    ordered = sorted(states.values(), key=lambda state: float(state["intensity"]))
+    for state_index, state in enumerate(ordered):
+        state["state_index"] = state_index
+    return ordered
 
 
 def _load_input_data(input_data: Any, no_header: bool) -> tuple[str, str | None, list[str] | None, np.ndarray]:
@@ -297,3 +348,6 @@ __all__ = ["analyze_dot"]
 #### Troubleshooting test ###
 if __name__ == "__main__": 
     result = analyze_dot("leeps_dot_1.csv",dot=1)
+    change_points = result["change_points"]
+    print('change points:', change_points)
+    print(result["state_segment_lengths"]["segment_state_0"])
