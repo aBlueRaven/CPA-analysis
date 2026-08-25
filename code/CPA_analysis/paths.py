@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 
 # Root: .../CPA_python_analysis
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir))
 
 # Top-level data dir
 DATA_DIR = os.path.join(ROOT_DIR, "data")

@@ -15,10 +15,10 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 from tkinter import ttk
 
-from tif_dot_detection import process_one
-from analyze_qdots import analyze_qdots
-from batch_analyze_qdots import run_batch
-from paths import (
+from tif_detection import process_one
+from .analyze_qdots import analyze_qdots
+from .batch_analyze_qdots import run_batch
+from .paths import (
     TIF_CSV_DIR,
     BATCH_RESULTS_DIR,
     SIM_RESULTS_DIR,

@@ -2,9 +2,10 @@
 # Python cache
 __pycache__/
 *.py[cod]
+.ipynb_checkpoints/
 
 # KDE metadata
 .directory
 
 # Generated analysis results
-data/analyzed/
+data/

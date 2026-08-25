@@ -7,10 +7,10 @@ import numpy as np
 import csv
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from benchmark_cp import benchmark_change_points, benchmark_state_levels
-from csv_utils import load_numeric, read_header
-from paths import SIM_CSV_DIR, SIM_RESULTS_DIR, SIM_BENCHMARK_DIR, ensure_dir
-from probability_density import cpa_state_occupancy_percentages, save_cpa_probability_density_plot
+from .benchmark_cp import benchmark_change_points, benchmark_state_levels
+from .csv_utils import load_numeric, read_header
+from .paths import SIM_CSV_DIR, SIM_RESULTS_DIR, SIM_BENCHMARK_DIR, ensure_dir
+from .probability_density import cpa_state_occupancy_percentages, save_cpa_probability_density_plot
 # ---------- Utilities ----------
 
 @dataclass
@@ -390,7 +390,7 @@ def analyze_qdots(csv_path: str,
                   plot_cb: Optional[Callable[[str], None]] = None):
         
     # Defer import to avoid any circular init issues
-    from cpbic_analysis import cpbic_analysis as _run_cpa
+    from .cpbic_analysis import cpbic_analysis as _run_cpa
 
     headers = read_header(csv_path)
     data = load_numeric(csv_path)

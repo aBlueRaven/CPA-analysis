@@ -29,16 +29,16 @@ if CODE_DIR not in sys.path:
 
 _TIME_COLUMN_NAMES = {"time", "t", "frame", "frames", "index", "[inch]", "inch"}
 
-from batch_analyze_qdots_base import (  # noqa: E402
+from CPA_analysis.batch_analyze_qdots_base import (  # noqa: E402
     _first_column_looks_like_time,
     _infer_has_time_column,
     _is_numeric_sequence_header,
     _plot_experimental_dot,
 )
-from cpbic_analysis import cpbic_analysis  # noqa: E402
-from csv_utils import load_numeric, read_header  # noqa: E402
-from paths import BATCH_RESULTS_DIR, EXP_CSV_DIR, ensure_dir  # noqa: E402
-from probability_density import (  # noqa: E402
+from CPA_analysis.cpbic_analysis import cpbic_analysis  # noqa: E402
+from CPA_analysis.csv_utils import load_numeric, read_header  # noqa: E402
+from CPA_analysis.paths import BATCH_RESULTS_DIR, EXP_CSV_DIR, ensure_dir  # noqa: E402
+from CPA_analysis.probability_density import (  # noqa: E402
     cpa_state_occupancy_percentages,
     cpa_state_segment_lengths,
     save_cpa_probability_density_plot,

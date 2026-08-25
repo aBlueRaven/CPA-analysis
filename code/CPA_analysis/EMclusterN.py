@@ -5,7 +5,7 @@ from typing import List
 
 import numpy as np
 
-from analysis_params import get_float, get_int
+from .analysis_params import get_float, get_int
 
 
 DELTA_SECONDS = 1

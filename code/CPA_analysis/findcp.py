@@ -6,7 +6,7 @@ from typing import List, Tuple
 
 import numpy as np
 
-from analysis_params import get_float, get_int
+from .analysis_params import get_float, get_int
 
 
 CHANGE_POINT_ALPHA = get_float("CHANGE_POINT_ALPHA")

@@ -9,9 +9,9 @@ from typing import Optional, Callable
 import numpy as np
 import matplotlib.pyplot as plt
 
-from paths import BATCH_RESULTS_DIR, ensure_dir
-from cpbic_analysis import cpbic_analysis
-from csv_utils import load_numeric, read_header
+from .paths import BATCH_RESULTS_DIR, ensure_dir
+from .cpbic_analysis import cpbic_analysis
+from .csv_utils import load_numeric, read_header
 from matplotlib.lines import Line2D
 
 

@@ -4,13 +4,13 @@ from typing import Any, List, Tuple
 
 import numpy as np
 
-from analysis_params import get_int
+from .analysis_params import get_int
 
 
-from findcp import findcp
-from AHclusterN import AHclusterN
-from EMclusterN import EMclusterN, DELTA_SECONDS
-from BICtestN import BICtestN
+from .findcp import findcp
+from .AHclusterN import AHclusterN
+from .EMclusterN import EMclusterN, DELTA_SECONDS
+from .BICtestN import BICtestN
 
 
 ERR_REG = get_int("SEGMENT_EDGE_TRIM")

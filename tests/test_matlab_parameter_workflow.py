@@ -9,18 +9,16 @@ from types import SimpleNamespace
 import numpy as np
 
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir))
-NEW_CODE_DIR = os.path.join(ROOT, "new", "code")
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+CODE_DIR = os.path.join(ROOT, "code")
 
-if NEW_CODE_DIR in sys.path:
-    sys.path.remove(NEW_CODE_DIR)
-sys.path.insert(0, NEW_CODE_DIR)
+if CODE_DIR in sys.path:
+    sys.path.remove(CODE_DIR)
+sys.path.insert(0, CODE_DIR)
 
-from EMclusterN import EMclusterN
-from cpbic_analysis import cpbic_analysis
-import analysis_params
-import BICtestN
-import findcp
+from CPA_analysis.EMclusterN import EMclusterN
+from CPA_analysis.cpbic_analysis import cpbic_analysis
+from CPA_analysis import analysis_params, BICtestN, findcp
 
 
 class MatlabEMParameterTest(unittest.TestCase):

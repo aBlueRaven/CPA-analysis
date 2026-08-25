@@ -4,7 +4,7 @@ import os
 from functools import lru_cache
 
 
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir))
 PARAMETER_FILE = os.path.join(ROOT_DIR, "analysis_parameters.txt")
 
 

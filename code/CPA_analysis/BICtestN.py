@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Tuple
 
 import numpy as np
 
-from analysis_params import get_int
+from .analysis_params import get_int
 
 
 MAX_STATES_TO_TEST = get_int("MAX_STATES_TO_TEST")

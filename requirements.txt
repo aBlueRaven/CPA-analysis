@@ -1,7 +1,9 @@
 numpy
 pandas
 matplotlib
+scipy
 scikit-image
 opencv-python
 tifffile
+pillow
 pytest

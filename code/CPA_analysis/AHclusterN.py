@@ -192,9 +192,8 @@ if __name__ == "__main__":
     import numpy as np
     import matplotlib.pyplot as plt
 
-    from paths import SIM_CSV_DIR
-    from findcp import findcp  # 0-based CP detector
-    from AHclusterN import AHclusterN  # in case this file is imported as a module
+    from .paths import SIM_CSV_DIR
+    from .findcp import findcp  # 0-based CP detector
 
     # ---- mplstyle (optional) ----
     _STYLE = os.path.join(os.path.dirname(__file__), "plot_style.mplstyle")
@@ -413,4 +412,3 @@ if __name__ == "__main__":
             "  python AHclusterN.py --raport\n"
             "  python AHclusterN.py --raport --csv path/to/your_file.csv"
         )
-
